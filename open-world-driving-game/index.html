@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Driving Sim">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <title>Open World Driving Simulator</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/game-ui.css">
+  <link rel="stylesheet" href="/css/mobile.css">
+  <style>
+    /* Entry-point overrides. Subagent C owns css/style.css and css/game-ui.css. */
+    #fps-counter {
+      position: fixed;
+      top: 10px;
+      right: 10px;
+      z-index: 100;
+      background: rgba(0, 0, 0, 0.65);
+      color: #0f0;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-family: 'SF Mono', Menlo, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1;
+      pointer-events: none;
+      user-select: none;
+    }
+
+    #low-quality-toggle.active {
+      background: var(--ui-accent);
+      border-color: var(--ui-accent);
+      color: #fff;
+    }
+  </style>
+  <link rel="stylesheet" href="/css/mobile.css">
+</head>
+<body>
+  <!-- Three.js render target; the Engine appends its canvas here -->
+  <div id="game-container" touch-action="none"></div>
+
+  <!-- Frame rate counter (updated by main.js loop) -->
+  <div id="fps-counter">FPS: --</div>
+
+  <!-- ==================== UI OVERLAY PANELS ==================== -->
+  <div id="main-menu" class="ui-panel">
+    <div class="menu-card">
+      <h1>OPEN WORLD<br>DRIVING SIM</h1>
+      <p class="subtitle">Choose a mode to begin</p>
+      <button class="btn btn-primary" id="btn-free-roam">Free Roam</button>
+      <button class="btn" id="btn-race">Race</button>
+      <button class="btn" id="btn-drift">Drift</button>
+      <button class="btn" id="btn-police">Police Pursuit</button>
+      <button class="btn" id="btn-garage">Garage</button>
+      <button class="btn" id="btn-settings">Settings</button>
+    </div>
+  </div>
+
+  <div id="hud">
+    <div class="hud-speedo">
+      <div class="hud-needle-wrap">
+        <div class="hud-needle" id="hud-needle"></div>
+      </div>
+      <div class="hud-speed-group">
+        <div class="hud-speed-unit">km/h</div>
+        <div class="hud-speed-value" id="hud-speed">0</div>
+      </div>
+    </div>
+    <div class="hud-rpm">
+      <div class="hud-rpm-label">RPM</div>
+      <div class="rpm-bar"><div class="rpm-fill" id="hud-rpm-fill"></div></div>
+      <div class="rpm-number" id="hud-rpm">0</div>
+    </div>
+    <div class="hud-gear"><span class="gear-chip" id="hud-gear">1</span></div>
+  </div>
+
+  <div id="garage-panel" class="ui-panel">
+    <div class="garage-shell">
+      <div class="garage-header">
+        <div class="garage-title">Garage</div>
+        <button class="btn btn-outline" id="garage-back">Back</button>
+      </div>
+      <div class="garage-body">
+        <div class="garage-sidebar">
+          <div class="garage-tabs">
+            <button class="tab-btn active" data-tab="owned">Owned</button>
+            <button class="tab-btn" data-tab="dealership">Dealership</button>
+          </div>
+          <div class="vehicle-list" id="garage-vehicle-list">
+            <!-- Vehicle cards populated by ui/garage -->
+          </div>
+        </div>
+        <div class="garage-preview">
+          <div id="garage-preview-3d"></div>
+        </div>
+      </div>
+      <div class="garage-actions">
+        <button class="btn" id="garage-paint">Paint</button>
+        <button class="btn btn-primary" id="garage-equip">Equip</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="results-panel" class="ui-panel">
+    <div class="menu-card" style="width: min(460px, 90vw);">
+      <h2 id="results-title">Session Results</h2>
+      <p id="results-message">Drive more to see results.</p>
+      <div id="results-stats" style="margin: 16px 0; font-family: monospace; font-size: 13px; color: var(--ui-text-muted);"></div>
+      <div class="ui-actions">
+        <button class="btn btn-primary" id="results-continue">Continue</button>
+        <button class="btn" id="results-menu">Main Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="settings-panel" class="ui-panel">
+    <div class="menu-card" style="width: min(460px, 90vw);">
+      <h2>Settings</h2>
+      <div style="margin: 16px 0;">
+        <label style="display: flex; justify-content: space-between; align-items: center;">
+          <span>Low Quality</span>
+          <button id="low-quality-toggle" class="btn btn-outline">Low Quality: Off</button>
+        </label>
+        <p style="font-size: 12px; color: var(--ui-text-muted); margin-top: 6px;">
+          Reduces rendering quality for low-end / mobile devices.
+        </p>
+      </div>
+      <div class="ui-actions">
+        <button class="btn btn-primary" id="settings-back">Back</button>
+        <button class="btn" id="settings-menu">Main Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== EXTRA HUD ELEMENTS ==================== -->
+  <div id="countdown">3</div>
+  <div id="objective-banner">
+    <span class="objective-icon">►</span>
+    <span class="objective-text" id="objective-text"></span>
+  </div>
+  <div id="race-info">
+    <div class="race-pill">
+      <span class="label">Lap</span>
+      <span id="race-lap">1</span>
+      <span class="label">Time</span>
+      <span id="race-time">00:00</span>
+    </div>
+  </div>
+  <div id="player-stats">
+    <div class="stat-row"><span class="stat-icon" style="background: var(--ui-danger);"></span><span id="stat-cash">$0</span></div>
+    <div class="stat-row"><span class="stat-icon" style="background: var(--ui-success);"></span><span id="stat-xp">XP 0</span></div>
+  </div>
+  <div id="minimap"><canvas id="minimap-canvas" width="180" height="180"></canvas></div>
+  <div id="toast-container"></div>
+
+  <!-- ==================== SCRIPTS ==================== -->
+  <!-- Three.js from CDN (must load before all engine/game modules) -->
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+
+  <!-- GLTFLoader exposed globally on window.Game.GLTFLoader (used by vehicles/detailed-car.js) -->
+  <script type="module">
+    import { GLTFLoader } from 'https://unpkg.com/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
+    window.Game = window.Game || {};
+    window.Game.GLTFLoader = GLTFLoader;
+  </script>
+
+  <!-- Three.js example addons (ES modules) exposed on window.Game -->
+  <script type="module">
+    import { GLTFLoader } from 'https://unpkg.com/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
+    window.Game = window.Game || {};
+    window.Game.GLTFLoader = GLTFLoader;
+  </script>
+  <script type="module">
+    import { EffectComposer } from 'https://unpkg.com/three@0.160.0/examples/jsm/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'https://unpkg.com/three@0.160.0/examples/jsm/postprocessing/RenderPass.js';
+    import { ShaderPass } from 'https://unpkg.com/three@0.160.0/examples/jsm/postprocessing/ShaderPass.js';
+    import { UnrealBloomPass } from 'https://unpkg.com/three@0.160.0/examples/jsm/postprocessing/UnrealBloomPass.js';
+    window.Game = window.Game || {};
+    window.Game.EffectComposer = EffectComposer;
+    window.Game.RenderPass = RenderPass;
+    window.Game.ShaderPass = ShaderPass;
+    window.Game.UnrealBloomPass = UnrealBloomPass;
+  </script>
+
+  <!-- Firebase SDK (placeholder config; fails gracefully when unavailable) -->
+  <script>
+    try {
+      window.Game = window.Game || {};
+      window.Game.FirebaseConfig = {
+        apiKey: 'PLACEHOLDER',
+        authDomain: 'PLACEHOLDER.firebaseapp.com',
+        databaseURL: 'https://PLACEHOLDER-default-rtdb.firebaseio.com',
+        projectId: 'PLACEHOLDER',
+        storageBucket: 'PLACEHOLDER.appspot.com',
+        messagingSenderId: 'PLACEHOLDER',
+        appId: 'PLACEHOLDER',
+      };
+    } catch (e) {
+      console.warn('Firebase placeholder config failed:', e);
+    }
+  </script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+  <script>
+    try {
+      if (window.firebase) {
+        firebase.initializeApp(window.Game.FirebaseConfig || {});
+        window.Game.Firebase = {
+          app: firebase.app(),
+          auth: firebase.auth(),
+          database: firebase.database(),
+        };
+      }
+    } catch (e) {
+      console.warn('Firebase SDK unavailable, continuing offline:', e);
+    }
+  </script>
+
+  <!-- Game modules, dependency order (deferred so Three.js addon modules load first) -->
+  <!-- Core -->
+  <script defer src="/js/core/config.js"></script>
+  <script defer src="/js/core/math.js"></script>
+  <script defer src="/js/core/engine.js"></script>
+  <script defer src="/js/core/physics.js"></script>
+  <script defer src="/js/core/camera.js"></script>
+  <script defer src="/js/core/controls.js"></script>
+  <script defer src="/js/core/collision.js"></script>
+  <script defer src="/js/core/vehicle-base.js"></script>
+  <!-- World -->
+  <script defer src="/js/world/terrain.js"></script>
+  <script defer src="/js/world/roads.js"></script>
+  <script defer src="/js/world/world.js"></script>
+  <script defer src="/js/world/buildings.js"></script>
+  <script defer src="/js/world/traffic.js"></script>
+  <script defer src="/js/world/weather.js"></script>
+  <script defer src="/js/world/collectibles.js"></script>
+  <!-- Vehicles -->
+  <script defer src="/js/vehicles/vehicle-catalog.js"></script>
+  <script defer src="/js/vehicles/customization.js"></script>
+  <script defer src="/js/vehicles/detailed-car.js"></script>
+  <!-- Game modes -->
+  <script defer src="/js/game/gamemodes.js"></script>
+  <script defer src="/js/game/racing.js"></script>
+  <script defer src="/js/game/drift.js"></script>
+  <script defer src="/js/game/police.js"></script>
+  <script defer src="/js/game/progression.js"></script>
+  <script defer src="/js/game/economy.js"></script>
+  <!-- UI -->
+  <script defer src="/js/ui/ui.js"></script>
+  <script defer src="/js/ui/mainmenu.js"></script>
+  <script defer src="/js/ui/hud.js"></script>
+  <script defer src="/js/ui/minimap.js"></script>
+  <script defer src="/js/ui/garage.js"></script>
+  <!-- Firebase -->
+  <script defer src="/js/firebase/auth.js"></script>
+  <script defer src="/js/firebase/saves.js"></script>
+  <script defer src="/js/firebase/leaderboards.js"></script>
+  <!-- Audio -->
+  <script defer src="/js/audio/audio-manager.js"></script>
+  <script defer src="/js/audio/engine-sound.js"></script>
+  <script defer src="/js/audio/tire-sound.js"></script>
+  <script defer src="/js/audio/crash-sound.js"></script>
+  <script defer src="/js/audio/ambient.js"></script>
+  <script defer src="/js/audio/music.js"></script>
+  <!-- Visuals -->
+  <script defer src="/js/visuals/pbr-materials.js"></script>
+  <script defer src="/js/visuals/pbr-application.js"></script>
+  <script defer src="/js/visuals/instancing.js"></script>
+  <script defer src="/js/visuals/reflections.js"></script>
+  <script defer src="/js/visuals/postprocessing.js"></script>
+  <script defer src="/js/visuals/weather-fx.js"></script>
+  <script defer src="/js/visuals/lod-optimization.js"></script>
+  <!-- Optimization -->
+  <script defer src="/js/optimization/fps-counter.js"></script>
+  <script defer src="/js/optimization/quality-settings.js"></script>
+  <script defer src="/js/optimization/culling.js"></script>
+  <!-- Mobile -->
+  <script defer src="/js/mobile/touch-controls.js"></script>
+  <script defer src="/js/mobile/responsive-ui.js"></script>
+  <script defer src="/js/mobile/mobile-integration.js"></script>
+  <!-- Entry point -->
+  <script defer src="/js/main.js"></script>
+
+  <!-- Service Worker for offline caching (PWA) -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(function (e) {
+        console.warn('Service worker registration failed:', e);
+      });
+    }
+  </script>
+</body>
+</html>

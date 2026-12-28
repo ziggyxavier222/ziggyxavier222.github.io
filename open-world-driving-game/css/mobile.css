@@ -1,0 +1,301 @@
+/* ==========================================================================
+   Open World Driving Simulator - Mobile / Touch Styles
+   css/mobile.css
+
+   Mobile-specific additions that make the driving game playable on phones
+   and tablets. Loaded after css/game-ui.css so these rules override the
+   desktop layout on small screens and coarse-pointer (touch) devices.
+
+   Breakpoints:
+     @media (max-width: 768px)  - small screens (phones / tablets in portrait)
+     @media (pointer: coarse)   - touch input (includes touch laptops)
+
+   Hooks (toggled by js/mobile/responsive-ui.js on <body>):
+     .is-mobile / .is-desktop   - width <= 768px breakpoint
+     .is-portrait / .is-landscape - orientation
+
+   CSS variables reused from css/game-ui.css:
+     --ui-accent, --ui-text, --ui-text-muted, --ui-bg, --ui-bg-alt,
+     --ui-border, --ui-shadow, --ui-radius, --ui-transition
+   ========================================================================== */
+
+/* ------------------------------------------------------------------ */
+/*  @media (max-width: 768px) - small-screen layout
+   ------------------------------------------------------------------ */
+@media (max-width: 768px) {
+  /* ---- Body / viewport ---- */
+  body.is-mobile {
+    overflow: hidden;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  /* #game-container: fill the viewport on mobile, no overflow / scrolling */
+  #game-container {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    min-height: 100vh;
+    overflow: hidden !important;
+    touch-action: none;
+    background: var(--ui-bg);
+  }
+  #game-container canvas {
+    position: absolute;
+    inset: 0;
+    width: 100vw !important;
+    height: 100vh !important;
+    max-width: 100vw;
+    max-height: 100vh;
+    display: block;
+  }
+
+  /* ---- Mobile controls shell: fixed, full screen, above HUD, flex ---- */
+  .mobile-controls,
+  #mobile-controls {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 250;             /* above HUD (30-35), race info, toasts */
+    display: flex;
+    flex-direction: column;
+    pointer-events: none;     /* let touches pass through to the canvas */
+    background: transparent;
+  }
+
+  /* ---- Left virtual joystick: 140px track, 50px knob, bottom-left ---- */
+  .joystick-wrap {
+    position: absolute;
+    bottom: 20px !important;
+    left: 20px !important;
+    width: 140px !important;
+    height: 140px !important;
+    pointer-events: none;
+  }
+  .joystick-track {
+    position: absolute;
+    inset: 0;
+    width: 140px !important;
+    height: 140px !important;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.12);
+    border: 3px solid rgba(255, 255, 255, 0.55);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.5);
+  }
+  .joystick-knob {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 50px !important;
+    height: 50px !important;
+    border-radius: 50%;
+    background: #ffffff;               /* high contrast against dark track */
+    border: 3px solid #ffffff;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6),
+                0 0 0 8px rgba(59, 130, 246, 0.45);
+    pointer-events: auto;
+  }
+
+  /* ---- Right-side buttons: 3-column grid, 60px+ targets, accel/brake wide ---- */
+  .mobile-buttons {
+    position: absolute;
+    bottom: 24px !important;
+    right: 24px !important;
+    display: grid;
+    grid-template-columns: repeat(3, 64px);
+    gap: 12px;
+    pointer-events: none;
+  }
+  .mobile-touch-btn,
+  .mobile-touch button {
+    position: relative;
+    pointer-events: auto !important;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    width: 64px;
+    height: 64px;
+    min-width: 64px;
+    min-height: 64px;
+    padding: 0;
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-bg-alt);
+    color: var(--ui-text);
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1;
+    box-shadow: var(--ui-shadow);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .mobile-touch-btn:active { background: #161825; }
+  .mobile-touch-btn.active,
+  .mobile-touch-btn-primary {
+    background: var(--ui-accent);
+    border-color: var(--ui-accent);
+    color: #fff;
+  }
+  .mobile-touch-btn-wide {
+    grid-column: span 2;
+    width: auto;
+    min-width: 120px;
+  }
+
+  /* ---- HUD scaling: smaller speedometer / RPM on mobile ---- */
+  #hud {
+    top: 12px !important;
+    left: 12px !important;
+    width: 210px;
+    gap: 8px;
+  }
+  .hud-speed-value { font-size: 40px !important; }
+  .hud-speed-unit { font-size: 13px !important; }
+  .hud-needle-wrap { width: 72px !important; height: 72px !important; }
+  .hud-needle { height: 38px !important; }
+  .hud-rpm-label { font-size: 10px !important; }
+  .rpm-bar { height: 8px !important; }
+  .rpm-number { font-size: 11px !important; }
+  .hud-gear { font-size: 22px !important; margin-top: 4px !important; }
+  .gear-chip { min-width: 30px !important; height: 30px !important; font-size: 18px !important; }
+
+  /* ---- Minimap: 140px (stacked above the joystick on the left edge) ---- */
+  #minimap {
+    position: fixed;
+    bottom: 176px !important;
+    left: 16px !important;
+    width: 140px !important;
+    height: 140px !important;
+    z-index: 30;
+  }
+  #minimap canvas {
+    width: 100% !important;
+    height: 100% !important;
+  }
+
+  /* Landscape: keep minimap and joystick from colliding on short screens */
+  body.is-mobile.is-landscape #minimap {
+    bottom: 12px !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    width: 130px !important;
+    height: 130px !important;
+  }
+  body.is-mobile.is-landscape .joystick-wrap {
+    bottom: 152px !important;
+    left: 16px !important;
+  }
+
+  /* Compact top-right HUD pills so they do not crowd the FPS counter */
+  #race-info, #player-stats {
+    top: 10px !important;
+    right: 10px !important;
+    font-size: 12px !important;
+  }
+  #player-stats { top: 56px !important; }
+
+  /* ---- UI panels: full-width / 90vw, stacked vertically ---- */
+  .ui-panel,
+  #main-menu .menu-card,
+  #results-panel .menu-card,
+  #settings-panel .menu-card {
+    width: 90vw !important;
+    max-width: 90vw !important;
+    left: 5vw !important;
+    right: 5vw !important;
+    padding: 16px !important;
+  }
+  #garage-panel .garage-shell {
+    max-width: 95vw !important;
+    max-height: 92vh !important;
+    height: auto !important;
+    margin: 10px !important;
+  }
+  #garage-panel .garage-body {
+    flex-direction: column !important;
+    height: auto !important;
+  }
+  #garage-panel .garage-sidebar {
+    width: 100% !important;
+    border-right: none !important;
+    border-bottom: 1px solid var(--ui-border);
+    padding: 12px !important;
+  }
+  #garage-panel .garage-preview { padding: 16px !important; }
+
+  /* ---- Buttons: minimum 44px touch target, readable font (14px+) ---- */
+  .btn {
+    min-height: 44px !important;
+    min-width: 44px !important;
+    height: auto !important;
+    font-size: 14px !important;
+    padding: 0 14px !important;
+  }
+  .menu-card .btn { height: 52px !important; font-size: 15px !important; }
+
+  /* ---- FPS counter: small, top-right, clear of the bottom controls ---- */
+  #fps-counter,
+  .fps-counter {
+    position: fixed;
+    top: 8px !important;
+    right: 8px !important;
+    z-index: 1300 !important;
+    font-size: 11px !important;
+    padding: 3px 7px !important;
+    background: rgba(5, 5, 8, 0.75) !important;
+    color: #e8eaf6 !important;
+    border-radius: 4px;
+    pointer-events: none;
+  }
+
+  /* ---- Hide desktop-only elements, show mobile-only elements ---- */
+  .desktop-only { display: none !important; }
+  .mobile-only { display: block !important; }
+}
+
+/* ------------------------------------------------------------------ */
+/*  @media (pointer: coarse) - any touch device, regardless of width
+   ------------------------------------------------------------------ */
+@media (pointer: coarse) {
+  /* Show the control shell on touch-capable devices (incl. > 768px) */
+  .mobile-controls,
+  #mobile-controls { display: flex; }
+
+  /* Reinforce touch-friendly targets on every coarse-pointer device */
+  .btn,
+  .mobile-touch-btn,
+  .mobile-touch button {
+    min-height: 44px !important;
+    min-width: 44px !important;
+    font-size: 14px !important;
+  }
+  .mobile-touch-btn {
+    min-width: 64px !important;
+    min-height: 64px !important;
+  }
+
+  /* Joystick / button sizing for touch input */
+  .joystick-track { width: 140px !important; height: 140px !important; }
+  .joystick-knob { width: 50px !important; height: 50px !important; }
+
+  .desktop-only { display: none !important; }
+  .mobile-only { display: block !important; }
+}
+
+/* ------------------------------------------------------------------ */
+/* .is-mobile body class adjustments (responsive-ui.js toggles this) */
+body.is-mobile .mobile-controls,
+body.is-mobile #mobile-controls { display: flex; }
+
+/* Keep desktop-only hidden and mobile-only visible whenever the mobile
+   class is active, independent of media-query support. */
+body.is-mobile .desktop-only { display: none !important; }
+body.is-mobile .mobile-only  { display: block !important; }
